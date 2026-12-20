@@ -12,8 +12,19 @@ jobs:
       KEYSTORE_PATH: ${{ github.workspace }}/nema.jks
     steps:
       - uses: actions/checkout@v4
+
       - name: Unpack sources
         run: python3 unpack.py
+
+      - name: Apply updated Dart sources
+        run: |
+          if [ "${{ matrix.app }}" = "customer" ] && [ -f customer_main.dart ]; then
+            cp customer_main.dart customer/lib/main.dart
+          fi
+          if [ "${{ matrix.app }}" = "driver" ] && [ -f driver_main.dart ]; then
+            cp driver_main.dart driver/lib/main.dart
+          fi
+
       - name: Pick google-services file
         run: |
           if [ -f "${{ matrix.app }}.json" ]; then
@@ -24,26 +35,85 @@ jobs:
             echo "::error::missing google-services.json in repo root"
             exit 1
           fi
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
       - name: Create Android project
         working-directory: ${{ matrix.app }}
         run: flutter create . --platforms=android --org com.nemakours --project-name nema_kours_${{ matrix.app }}
+
       - name: Patch Android
         run: python3 patch_android.py ${{ matrix.app }}
+
+      - name: Ensure permissions and queries
+        run: |
+          python3 - <<'PY'
+          import os, re
+          app = "${{ matrix.app }}"
+          manifest = f"{app}/android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest):
+              s = open(manifest, encoding="utf-8").read()
+              if 'android.permission.INTERNET' not in s:
+                  s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
+              queries = '''<queries>
+                  <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+                  <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
+                  <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="smsto"/></intent>
+              </queries>'''
+              if '<queries>' not in s:
+                  s = s.replace('</application>', queries + '\n</application>')
+              open(manifest, "w", encoding="utf-8").write(s)
+          PY
+
       - name: Copy google-services.json
         run: cp gs.json ${{ matrix.app }}/android/app/google-services.json
+
+      - name: Configure Gradle timeouts
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G
+          systemProp.org.gradle.internal.http.connectionTimeout=120000
+          systemProp.org.gradle.internal.http.socketTimeout=120000
+          EOF
+
       - name: Build APK
         working-directory: ${{ matrix.app }}
         run: |
-          flutter pub get
-          flutter build apk --release
+          flutter pub add url_launcher
+          if [ "${{ matrix.app }}" = "driver" ]; then
+            flutter pub add firebase_auth
+          fi
+          for i in 1 2 3; do
+            echo "=== Attempt $i ==="
+            if flutter pub get && flutter build apk --release; then
+              break
+            fi
+            if [ "$i" -eq 3 ]; then
+              exit 1
+            fi
+            rm -rf ~/.gradle/caches/transforms-* ~/.gradle/caches/build-cache-* android/.gradle
+            sleep 10
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: nema-kours-${{ matrix.app }}-apk
