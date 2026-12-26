@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>النعمة كورس – لوحة الإدارة</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F1E9D6;--card:#fff;--ink:#1c2036;--mut:#6d6a60;--pri:#1F2A5A;--acc:#E3A72F;--ok:#2E7D5B;--red:#C0392B;--line:#e4dcc6;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tajawal,Tahoma,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.logo{font-weight:800;font-size:24px;color:var(--pri)}.logo small{display:block;font-size:12px;color:var(--mut);font-weight:500;direction:ltr;text-align:right}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}.tabs button{flex:none;padding:11px 22px;border:0;border-radius:24px;background:var(--card);color:var(--ink);font:800 15px Tajawal}.tabs button.on{background:var(--pri);color:#fff}
+.card{background:var(--card);border-radius:22px;padding:18px;margin-bottom:12px;box-shadow:0 4px 18px rgba(14,22,51,.07)}
+h3{margin:0 0 10px;font-size:19px}p{color:var(--mut);margin:6px 0}
+.kg{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}@media(min-width:760px){.kg{grid-template-columns:repeat(4,1fr)}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+.kpi{background:var(--card);border-radius:22px;padding:16px;box-shadow:0 4px 18px rgba(14,22,51,.07)}.kpi small{color:var(--mut)}.kpi b{display:block;font-size:28px;color:var(--pri);margin-top:6px}
+.btn{border:0;border-radius:24px;padding:13px 22px;background:var(--acc);color:#1c2036;font:800 15px Tajawal;cursor:pointer}.btn.w{width:100%}.btn.alt{background:#fff;border:1.5px solid var(--line)}.btn.g{background:var(--ok);color:#fff}.btn.r{background:#fff;color:var(--red);border:1.5px solid var(--line)}.btn.s{padding:8px 14px;font-size:13px}
+input,select{width:100%;height:48px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px;font:500 16px Tajawal;background:#faf6ea;margin:6px 0}
+label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row .n{cursor:pointer}
+.tag{display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;background:#eee;color:var(--ink)}.tag.ok{background:var(--ok);color:#fff}.tag.red{background:var(--red);color:#fff}.tag.amb{background:var(--acc)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#aaa;margin-inline-end:8px}.dot.on{background:#2ecc71;box-shadow:0 0 0 4px rgba(46,204,113,.25)}
+.bars{display:flex;align-items:flex-end;gap:10px;height:170px}.bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;color:var(--mut)}.bars i{display:block;width:100%;max-width:44px;background:var(--acc);border-radius:10px 10px 4px 4px;min-height:4px}
+.hb{display:flex;align-items:center;gap:10px;margin:12px 0}.hb span{width:110px}.hb div{flex:1;height:12px;background:var(--bg);border-radius:8px;overflow:hidden}.hb i{display:block;height:100%;background:var(--pri)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px}.chip{flex:none;border:1.5px solid var(--line);background:#fff;padding:8px 16px;border-radius:22px;font:500 14px Tajawal;cursor:pointer}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tgl{display:flex;justify-content:space-between;align-items:center;padding:16px;border-radius:20px;background:var(--bg)}.tgl.on{background:var(--ok);color:#fff}
+.login{max-width:380px;margin:12vh auto;text-align:center}.err{color:var(--red);font-weight:800;margin-top:12px;white-space:pre-line}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="rc"></div>
+<script type="module">
+import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const FB={apiKey:"AIzaSyCrzEkjlSElVo8mLXhIYD8M0FFwhu-LxuA",authDomain:"nema-kours.firebaseapp.com",projectId:"nema-kours",storageBucket:"nema-kours.firebasestorage.app",messagingSenderId:"225649832879",appId:"1:225649832879:web:15fc3ea3376d0a0dc0f55a"};const app=initializeApp(FB);
+const auth=getAuth(app),db=getFirestore(app);auth.languageCode='ar';
+const A=document.getElementById('app'),$=s=>document.querySelector(s),V=id=>($(id)||{}).value||'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={rides:[],drivers:[],topups:[],pres:[],cfg:{},tab:'o',rf:'all',sel:null,phone:'',stage:'login',conf:null,err:'',started:false};
+const norm=p=>{p=String(p).replace(/\D/g,'');return p.length===8?'222'+p:p};
+const com=()=>S.cfg.com??10,low=()=>S.cfg.low??30,cm=r=>r.price-Math.round(r.price*(1-com()/100));
+const done=()=>S.rides.filter(r=>r.status==='done'&&!r.cancelled);
+const bal=id=>S.topups.filter(t=>t.driverId===id).reduce((s,t)=>s+t.amount,0)-done().filter(r=>r.driverId===id).reduce((s,r)=>s+cm(r),0);
+const onl=id=>S.pres.some(p=>p.id===id&&p.online),bc=b=>b<=0?'red':b<low()?'amb':'ok';
+const tag=id=>`<span class="tag ${bc(bal(id))}">${bal(id)} أ</span>`;
+const ST={requested:'بانتظار سائق',accepted:'السائق في الطريق',ongoing:'جارية',done:'مكتملة'};
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'الآن':m<60?'منذ '+m+' د':m<1440?'منذ '+Math.round(m/60)+' س':new Date(t).toLocaleDateString('ar')};
+const busy=()=>['INPUT','SELECT'].includes(document.activeElement?.tagName);
+const soft=()=>{if(!busy())render()};
+
+onAuthStateChanged(auth,u=>{
+  if(!u){S.stage='login';render();return}
+  S.phone=(u.phoneNumber||'').replace('+','');S.stage='gate';render();
+  onSnapshot(doc(db,'admins',S.phone),s=>{
+    if(s.exists()){S.stage='app';if(!S.started)start()}else S.stage='denied';render();
+  },e=>{S.stage='error';S.err=e.code+'\n'+e.message;render()});
+});
+function start(){
+  S.started=true;
+  const w=(c,k)=>onSnapshot(collection(db,c),q=>{S[k]=q.docs.map(d=>d.data());soft()},e=>{S.err=c+': '+e.code;soft()});
+  w('rides','rides');w('drivers','drivers');w('topups','topups');w('presence','pres');
+  onSnapshot(doc(db,'settings','main'),s=>{S.cfg=s.data()||{};soft()});
+}
+
+window.sendCode=async()=>{
+  S.err='';const ph='+'+norm(V('#ph'));
+  try{if(window.rv)window.rv.clear();window.rv=new RecaptchaVerifier(auth,'rc',{size:'invisible'});
+    S.conf=await signInWithPhoneNumber(auth,ph,window.rv);S.stage='code'}
+  catch(e){S.err='تعذر إرسال الرمز: '+(e.code||e.message)}
+  render()};
+window.verify=async()=>{try{await S.conf.confirm(V('#cd').trim())}catch(e){S.err='الرمز غير صحيح';render()}};
+window.out=()=>{S.started=false;signOut(auth)};
+window.go=(k,v)=>{S[k]=v;render()};
+window.addDriver=async()=>{
+  const id=norm(V('#dp')),n=V('#dn').trim(),pin=V('#dk').trim(),m=$('#dm');
+  if(!n||id.length<8){m.textContent='أدخل الاسم والهاتف.';return}
+  if(pin.length<6){m.textContent='الرمز السري 6 أرقام أو أكثر.';return}
+  if(S.drivers.some(d=>d.id===id)){m.textContent='هذا الرقم مسجل مسبقاً.';return}
+  m.textContent='جارٍ الإنشاء…';
+  try{
+    const a2=getApps().find(x=>x.name==='sec')||initializeApp(FB,'sec'),au2=getAuth(a2);
+    const cr=await createUserWithEmailAndPassword(au2,id+'@nemakours.app',pin);
+    const uid=cr.user.uid;await signOut(au2);
+    await setDoc(doc(db,'drivers',id),{id,name:n,phone:id,car:V('#dc').trim(),plate:V('#dl').trim(),status:'active',uid,t:Date.now()});
+    ['#dn','#dp','#dc','#dl','#dk'].forEach(i=>$(i).value='');
+    m.textContent='تم إنشاء الحساب. الكابتن يدخل برقم هاتفه والرمز السري الذي سجلته.';
+  }catch(e){
+    m.textContent=e.code==='auth/email-already-in-use'?'لهذا الرقم حساب دخول قديم. احذفه من Firebase ← Authentication ← Users ثم أعد المحاولة.':e.code==='auth/operation-not-allowed'?'فعّل E-mail/Password في Firebase ← Authentication ← Sign-in method.':'تعذر الإنشاء: '+(e.code||e.message)}};
+window.topup=async id=>{const a=parseInt(V('#ta'),10);if(!a||a<=0){$('#tm').textContent='أدخل مبلغاً صحيحاً.';return}
+  try{await addDoc(collection(db,'topups'),{driverId:id,amount:a,t:Date.now()});$('#ta').value='';$('#tm').textContent='تم الشحن.'}catch(e){$('#tm').textContent='تعذر الشحن: '+e.code}};
+window.setSt=(id,s)=>updateDoc(doc(db,'drivers',id),{status:s});
+window.delDr=id=>{if(confirm('حذف هذا الكابتن؟')){deleteDoc(doc(db,'drivers',id));S.sel=null}};
+window.cancelR=id=>{if(confirm('إلغاء هذه الرحلة؟'))updateDoc(doc(db,'rides',id),{status:'done',cancelled:true,rated:true})};
+window.saveCfg=async()=>{const n=(i,a,b,d)=>{const x=parseFloat(V(i));return isNaN(x)?d:Math.min(b,Math.max(a,x))};
+  try{await setDoc(doc(db,'settings','main'),{com:n('#sc',0,50,10),low:n('#sl',0,1000,30),mult:n('#sm',.5,3,1),custom:n('#sx',0,10000,60)},{merge:true});$('#sg').textContent='تم الحفظ.'}catch(e){$('#sg').textContent='تعذر الحفظ: '+e.code}};
+window.toggleOpen=()=>setDoc(doc(db,'settings','main'),{open:S.cfg.open===false},{merge:true});
+
+function render(){
+  const h=S.stage;
+  if(h==='login')A.innerHTML=`<div class="login card"><div class="logo">النعمة كورس<small>Néma Kours</small></div><h3 style="margin-top:18px">لوحة الإدارة</h3><label>رقم الهاتف</label><input id="ph" inputmode="tel" placeholder="49144919" style="direction:ltr"><button class="btn w" onclick="sendCode()">إرسال رمز التحقق</button><div class="err">${esc(S.err)}</div></div>`;
+  else if(h==='code')A.innerHTML=`<div class="login card"><h3>رمز التحقق</h3><input id="cd" inputmode="numeric" style="direction:ltr;text-align:center;letter-spacing:6px"><button class="btn w" onclick="verify()">دخول</button><div class="err">${esc(S.err)}</div></div>`;
+  else if(h==='gate')A.innerHTML=`<div class="login"><p>جارٍ التحقق…</p></div>`;
+  else if(h==='denied')A.innerHTML=`<div class="login card"><h3>غير مصرح لهذا الحساب</h3><p>الرقم: <b dir="ltr">${esc(S.phone)}</b></p><p>المستند المطلوب: <b dir="ltr">admins/${esc(S.phone)}</b></p><button class="btn alt w" onclick="out()">تسجيل الخروج</button></div>`;
+  else if(h==='error')A.innerHTML=`<div class="login card"><h3>تعذر القراءة</h3><p>غالباً قواعد Firestore غير منشورة.</p><div class="err" dir="ltr">${esc(S.err)}</div><button class="btn alt w" onclick="out()">تسجيل الخروج</button></div>`;
+  else A.innerHTML=`<div class="wrap"><header><div class="logo">النعمة كورس<small>لوحة الإدارة</small></div><button class="btn alt s" onclick="out()">خروج</button></header>
+  <div class="tabs">${[['o','نظرة عامة'],['d','الكابتنات'],['r','الرحلات'],['s','الإعدادات']].map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="go('tab','${t[0]}')">${t[1]}</button>`).join('')}</div>
+  ${S.err&&S.stage==='app'?`<p class="err">${esc(S.err)}</p>`:''}${{o:over,d:drivers,r:rides,s:sets}[S.tab]()}</div>`;
+}
+function alerts(){const l=S.drivers.filter(d=>d.status==='active'&&bal(d.id)<low());
+  return l.length?`<div class="card"><h3>تنبيهات الرصيد (${l.length})</h3>${l.map(d=>`<div class="row"><span class="n" onclick="go('tab','d');go('sel','${d.id}')">${esc(d.name)}<br><small>${bal(d.id)<=0?'رصيده منتهٍ':'رصيده منخفض'}</small></span>${tag(d.id)}</div>`).join('')}</div>`:''}
+function rr(r){return `<div class="row"><span>${esc(r.from)} ← ${esc(r.to)}<br><small style="color:var(--mut)">${esc(r.cname)}${r.driver?' · '+esc(r.driver):''} · ${ago(r.t)}</small></span><span>${r.price} أ <span class="tag ${r.status==='done'&&!r.cancelled?'ok':''}">${r.cancelled?'ملغاة':ST[r.status]||''}</span>${r.status!=='done'?` <button class="btn r s" onclick="cancelR('${r.id}')">إلغاء</button>`:''}</span></div>`}
+function over(){
+  const dn=done(),act=S.rides.filter(r=>r.status!=='done'),rs=dn.filter(r=>r.stars>0),K=(l,v)=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`;
+  const days=[...Array(7)].map((_,i)=>{const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-6+i);return t.getTime()}),cnt=days.map(t=>S.rides.filter(r=>r.t>=t&&r.t<t+864e5).length),mx=Math.max(1,...cnt);
+  const ds={};dn.forEach(r=>ds[r.to]=(ds[r.to]||0)+1);const top=Object.entries(ds).sort((a,b)=>b[1]-a[1]).slice(0,5),tm=top.length?top[0][1]:1;
+  return `<div class="kg">${K('إجمالي الطلبات',S.rides.length)}${K('رحلات نشطة',act.length)}${K('المبيعات',dn.reduce((s,r)=>s+r.price,0)+' أ')}${K('عمولات المنصة',dn.reduce((s,r)=>s+cm(r),0)+' أ')}${K('كابتنات متصلون',S.drivers.filter(d=>onl(d.id)).length+'/'+S.drivers.length)}${K('متوسط التقييم',rs.length?(rs.reduce((s,r)=>s+r.stars,0)/rs.length).toFixed(1):'–')}${K('ملغاة',S.rides.filter(r=>r.cancelled).length)}${K('نسبة الإتمام',S.rides.length?Math.round(dn.length/S.rides.length*100)+'%':'–')}</div>${alerts()}
+  <div class="two"><div class="card"><h3>الطلبات آخر 7 أيام</h3><div class="bars">${cnt.map((c,i)=>`<div>${c}<i style="height:${c/mx*100}%"></i>${new Date(days[i]).toLocaleDateString('ar',{weekday:'short'})}</div>`).join('')}</div></div>
+  <div class="card"><h3>أكثر الوجهات طلباً</h3>${top.map(([n,c])=>`<div class="hb"><span>${esc(n)}</span><div><i style="width:${c/tm*100}%"></i></div><b>${c}</b></div>`).join('')||'<p>لا بيانات بعد.</p>'}</div></div>
+  <div class="card"><h3>رحلات نشطة الآن (${act.length})</h3>${act.map(rr).join('')||'<p>لا توجد رحلات نشطة.</p>'}</div>`}
+function drivers(){
+  const d=S.drivers.find(x=>x.id===S.sel);let det='';
+  if(d){const dn=done().filter(r=>r.driverId===d.id),rs=dn.filter(r=>r.stars>0),tp=S.topups.filter(t=>t.driverId===d.id).sort((a,b)=>b.t-a.t).slice(0,5),R=(k,v)=>`<div class="row"><span>${k}</span><b>${v}</b></div>`;
+    det=`<div class="card"><h3>${esc(d.name)} ${onl(d.id)?'<span class="tag ok">متصل</span>':''}</h3>${R('رصيد الكابتن',tag(d.id))}${R('الحالة',d.status==='active'?'مفعّل':'موقوف')}${R('الهاتف','+'+esc(d.phone))}${R('السيارة',esc(d.car||'-'))}${R('اللوحة',esc(d.plate||'-'))}${R('تاريخ التسجيل',new Date(d.t).toLocaleDateString('ar'))}${R('الرحلات المكتملة',dn.length)}${R('إجمالي المحصّل',dn.reduce((s,r)=>s+r.price,0)+' أ')}${R('عمولة مخصومة',dn.reduce((s,r)=>s+cm(r),0)+' أ')}${R('التقييم',rs.length?(rs.reduce((s,r)=>s+r.stars,0)/rs.length).toFixed(1)+' ★':'–')}
+    <label>شحن الرصيد (أوقية)</label><input id="ta" inputmode="numeric" placeholder="مثال: 200"><button class="btn w" onclick="topup('${d.id}')">شحن الرصيد</button><p id="tm"></p>${tp.length?'<p>آخر عمليات الشحن:</p>'+tp.map(t=>R(new Date(t.t).toLocaleDateString('ar'),'+'+t.amount)).join(''):''}
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn alt" style="flex:1" onclick="setSt('${d.id}','${d.status==='active'?'suspended':'active'}')">${d.status==='active'?'إيقاف الحساب':'تفعيل الحساب'}</button><button class="btn r" onclick="delDr('${d.id}')">حذف</button><button class="btn alt" onclick="go('sel',null)">إغلاق</button></div></div>`}
+  return `${alerts()}${det}<div class="card"><h3>الكابتنات (${S.drivers.length})</h3>${S.drivers.map(x=>`<div class="row"><span class="n" onclick="go('sel','${x.id}')"><i class="dot ${onl(x.id)?'on':''}"></i>${esc(x.name)}<br><small style="color:var(--mut)">${esc(x.car||'')} ${esc(x.plate||'')}${x.status==='active'?'':' · موقوف'}</small></span>${tag(x.id)}</div>`).join('')||'<p>لا يوجد كابتنات بعد.</p>'}</div>
+  <div class="card"><h3>إضافة كابتن</h3><div class="grid2"><div><label>الاسم الكامل</label><input id="dn"></div><div><label>رقم الهاتف</label><input id="dp" inputmode="tel"></div><div><label>الرمز السري (6 أرقام أو أكثر)</label><input id="dk" inputmode="numeric" maxlength="12"></div><div><label>نوع السيارة</label><input id="dc"></div><div><label>رقم اللوحة</label><input id="dl"></div></div><button class="btn w" onclick="addDriver()">إنشاء الحساب</button><p id="dm"></p></div>`}
+function rides(){
+  const F={all:'الكل',act:'نشطة',done:'مكتملة',can:'ملغاة'},L=S.rides.filter(r=>S.rf==='all'||(S.rf==='act'&&r.status!=='done')||(S.rf==='done'&&r.status==='done'&&!r.cancelled)||(S.rf==='can'&&r.cancelled)).sort((a,b)=>b.t-a.t).slice(0,60);
+  return `<div class="chips">${Object.keys(F).map(k=>`<button class="chip ${S.rf===k?'on':''}" onclick="go('rf','${k}')">${F[k]}</button>`).join('')}</div><div class="card">${L.map(rr).join('')||'<p>لا توجد رحلات.</p>'}</div>`}
+function sets(){const o=S.cfg.open!==false;
+  return `<div class="card"><h3>إعدادات المنصة</h3><label>عمولة المنصة (%)</label><input id="sc" inputmode="numeric" value="${com()}"><label>حد تنبيه الرصيد المنخفض (أوقية)</label><input id="sl" inputmode="numeric" value="${low()}"><label>معامل الأسعار (1 = عادي، 1.2 = أغلى 20%)</label><input id="sm" inputmode="decimal" value="${S.cfg.mult??1}"><label>سعر الأماكن المكتوبة يدوياً (أوقية)</label><input id="sx" inputmode="numeric" value="${S.cfg.custom??60}"><button class="btn w" onclick="saveCfg()" style="margin-top:12px">حفظ الإعدادات</button><p id="sg"></p></div>
+  <div class="card"><h3>استقبال الطلبات</h3><div class="tgl ${o?'on':''}"><div><b>${o?'الخدمة تعمل':'الخدمة متوقفة'}</b><br><small>إيقافها يمنع الزبائن من طلب رحلات جديدة</small></div><button class="btn ${o?'alt':'g'} s" onclick="toggleOpen()">${o?'إيقاف':'تشغيل'}</button></div></div>`}
+render();
+</script>
+</body>
+</html>
