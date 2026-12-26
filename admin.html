@@ -29,13 +29,14 @@ label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
 .tgl{display:flex;justify-content:space-between;align-items:center;padding:16px;border-radius:20px;background:var(--bg)}.tgl.on{background:var(--ok);color:#fff}
 .login{max-width:380px;margin:12vh auto;text-align:center}.err{color:var(--red);font-weight:800;margin-top:12px;white-space:pre-line}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.msg{font-weight:700;margin-top:10px;white-space:pre-line;color:var(--ok)}
 </style>
 </head>
 <body>
 <div id="app"></div><div id="rc"></div>
 <script type="module">
 import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,createUserWithEmailAndPassword,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,createUserWithEmailAndPassword,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut,setPersistence,inMemoryPersistence} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const FB={apiKey:"AIzaSyCrzEkjlSElVo8mLXhIYD8M0FFwhu-LxuA",authDomain:"nema-kours.firebaseapp.com",projectId:"nema-kours",storageBucket:"nema-kours.firebasestorage.app",messagingSenderId:"225649832879",appId:"1:225649832879:web:15fc3ea3376d0a0dc0f55a"};const app=initializeApp(FB);
@@ -77,21 +78,37 @@ window.sendCode=async()=>{
 window.verify=async()=>{try{await S.conf.confirm(V('#cd').trim())}catch(e){S.err='الرمز غير صحيح';render()}};
 window.out=()=>{S.started=false;signOut(auth)};
 window.go=(k,v)=>{S[k]=v;render()};
+
 window.addDriver=async()=>{
-  const id=norm(V('#dp')),n=V('#dn').trim(),pin=V('#dk').trim(),m=$('#dm');
-  if(!n||id.length<8){m.textContent='أدخل الاسم والهاتف.';return}
-  if(pin.length<6){m.textContent='الرمز السري 6 أرقام أو أكثر.';return}
-  if(S.drivers.some(d=>d.id===id)){m.textContent='هذا الرقم مسجل مسبقاً.';return}
-  m.textContent='جارٍ الإنشاء…';
+  const id=norm(V('#dp')),n=V('#dn').trim(),pin=V('#dk').trim(),car=V('#dc').trim(),plate=V('#dl').trim(),m=$('#dm');
+  if(!n||id.length<8){m.className='err';m.textContent='أدخل الاسم ورقم الهاتف الصحيح.';return}
+  if(!/^\d{6,12}$/.test(pin)){m.className='err';m.textContent='الرمز السري يجب أن يتكون من 6 إلى 12 رقماً فقط.';return}
+  if(S.drivers.some(d=>d.id===id)){m.className='err';m.textContent='هذا الرقم مسجل مسبقاً.';return}
+  m.className='msg';m.textContent='جارٍ إنشاء الحساب…';
   try{
-    const a2=getApps().find(x=>x.name==='sec')||initializeApp(FB,'sec'),au2=getAuth(a2);
+    const a2=getApps().find(x=>x.name==='sec')||initializeApp(FB,'sec');
+    const au2=getAuth(a2);
+    await setPersistence(au2,inMemoryPersistence);
     const cr=await createUserWithEmailAndPassword(au2,id+'@nemakours.app',pin);
-    const uid=cr.user.uid;await signOut(au2);
-    await setDoc(doc(db,'drivers',id),{id,name:n,phone:id,car:V('#dc').trim(),plate:V('#dl').trim(),status:'active',uid,t:Date.now()});
+    const uid=cr.user.uid;
+    await signOut(au2);
+    await setDoc(doc(db,'drivers',id),{
+      id,name:n,phone:id,authEmail:id+'@nemakours.app',
+      car,plate,status:'active',uid,t:Date.now()
+    });
     ['#dn','#dp','#dc','#dl','#dk'].forEach(i=>$(i).value='');
-    m.textContent='تم إنشاء الحساب. الكابتن يدخل برقم هاتفه والرمز السري الذي سجلته.';
+    m.className='msg';
+    m.textContent=`تم إنشاء الحساب بنجاح ✅\nرقم الهاتف: ${id}\nالبريد للدخول: ${id}@nemakours.app\nالرمز السري: ${pin}`;
   }catch(e){
-    m.textContent=e.code==='auth/email-already-in-use'?'لهذا الرقم حساب دخول قديم. احذفه من Firebase ← Authentication ← Users ثم أعد المحاولة.':e.code==='auth/operation-not-allowed'?'فعّل E-mail/Password في Firebase ← Authentication ← Sign-in method.':'تعذر الإنشاء: '+(e.code||e.message)}};
+    m.className='err';
+    m.textContent=e.code==='auth/email-already-in-use'
+      ?'لهذا الرقم حساب دخول قديم. احذفه من Firebase ← Authentication ← Users ثم أعد المحاولة.'
+      :e.code==='auth/operation-not-allowed'
+      ?'فعّل E-mail/Password في Firebase ← Authentication ← Sign-in method.'
+      :'تعذر الإنشاء: '+(e.code||e.message);
+  }
+};
+
 window.topup=async id=>{const a=parseInt(V('#ta'),10);if(!a||a<=0){$('#tm').textContent='أدخل مبلغاً صحيحاً.';return}
   try{await addDoc(collection(db,'topups'),{driverId:id,amount:a,t:Date.now()});$('#ta').value='';$('#tm').textContent='تم الشحن.'}catch(e){$('#tm').textContent='تعذر الشحن: '+e.code}};
 window.setSt=(id,s)=>updateDoc(doc(db,'drivers',id),{status:s});
@@ -126,11 +143,11 @@ function over(){
 function drivers(){
   const d=S.drivers.find(x=>x.id===S.sel);let det='';
   if(d){const dn=done().filter(r=>r.driverId===d.id),rs=dn.filter(r=>r.stars>0),tp=S.topups.filter(t=>t.driverId===d.id).sort((a,b)=>b.t-a.t).slice(0,5),R=(k,v)=>`<div class="row"><span>${k}</span><b>${v}</b></div>`;
-    det=`<div class="card"><h3>${esc(d.name)} ${onl(d.id)?'<span class="tag ok">متصل</span>':''}</h3>${R('رصيد الكابتن',tag(d.id))}${R('الحالة',d.status==='active'?'مفعّل':'موقوف')}${R('الهاتف','+'+esc(d.phone))}${R('السيارة',esc(d.car||'-'))}${R('اللوحة',esc(d.plate||'-'))}${R('تاريخ التسجيل',new Date(d.t).toLocaleDateString('ar'))}${R('الرحلات المكتملة',dn.length)}${R('إجمالي المحصّل',dn.reduce((s,r)=>s+r.price,0)+' أ')}${R('عمولة مخصومة',dn.reduce((s,r)=>s+cm(r),0)+' أ')}${R('التقييم',rs.length?(rs.reduce((s,r)=>s+r.stars,0)/rs.length).toFixed(1)+' ★':'–')}
+    det=`<div class="card"><h3>${esc(d.name)} ${onl(d.id)?'<span class="tag ok">متصل</span>':''}</h3>${R('رصيد الكابتن',tag(d.id))}${R('الحالة',d.status==='active'?'مفعّل':'موقوف')}${R('الهاتف','+'+esc(d.phone))}${R('بريد الدخول','<span dir="ltr">'+esc(d.authEmail||d.id+'@nemakours.app')+'</span>')}${R('السيارة',esc(d.car||'-'))}${R('اللوحة',esc(d.plate||'-'))}${R('تاريخ التسجيل',new Date(d.t).toLocaleDateString('ar'))}${R('الرحلات المكتملة',dn.length)}${R('إجمالي المحصّل',dn.reduce((s,r)=>s+r.price,0)+' أ')}${R('عمولة مخصومة',dn.reduce((s,r)=>s+cm(r),0)+' أ')}${R('التقييم',rs.length?(rs.reduce((s,r)=>s+r.stars,0)/rs.length).toFixed(1)+' ★':'–')}
     <label>شحن الرصيد (أوقية)</label><input id="ta" inputmode="numeric" placeholder="مثال: 200"><button class="btn w" onclick="topup('${d.id}')">شحن الرصيد</button><p id="tm"></p>${tp.length?'<p>آخر عمليات الشحن:</p>'+tp.map(t=>R(new Date(t.t).toLocaleDateString('ar'),'+'+t.amount)).join(''):''}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn alt" style="flex:1" onclick="setSt('${d.id}','${d.status==='active'?'suspended':'active'}')">${d.status==='active'?'إيقاف الحساب':'تفعيل الحساب'}</button><button class="btn r" onclick="delDr('${d.id}')">حذف</button><button class="btn alt" onclick="go('sel',null)">إغلاق</button></div></div>`}
   return `${alerts()}${det}<div class="card"><h3>الكابتنات (${S.drivers.length})</h3>${S.drivers.map(x=>`<div class="row"><span class="n" onclick="go('sel','${x.id}')"><i class="dot ${onl(x.id)?'on':''}"></i>${esc(x.name)}<br><small style="color:var(--mut)">${esc(x.car||'')} ${esc(x.plate||'')}${x.status==='active'?'':' · موقوف'}</small></span>${tag(x.id)}</div>`).join('')||'<p>لا يوجد كابتنات بعد.</p>'}</div>
-  <div class="card"><h3>إضافة كابتن</h3><div class="grid2"><div><label>الاسم الكامل</label><input id="dn"></div><div><label>رقم الهاتف</label><input id="dp" inputmode="tel"></div><div><label>الرمز السري (6 أرقام أو أكثر)</label><input id="dk" inputmode="numeric" maxlength="12"></div><div><label>نوع السيارة</label><input id="dc"></div><div><label>رقم اللوحة</label><input id="dl"></div></div><button class="btn w" onclick="addDriver()">إنشاء الحساب</button><p id="dm"></p></div>`}
+  <div class="card"><h3>إضافة كابتن</h3><div class="grid2"><div><label>الاسم الكامل</label><input id="dn"></div><div><label>رقم الهاتف</label><input id="dp" inputmode="tel" placeholder="49144919"></div><div><label>الرمز السري (6 أرقام على الأقل)</label><input id="dk" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="مثال: 123456"></div><div><label>نوع السيارة</label><input id="dc"></div><div><label>رقم اللوحة</label><input id="dl"></div></div><button class="btn w" onclick="addDriver()">إنشاء الحساب</button><p id="dm"></p></div>`}
 function rides(){
   const F={all:'الكل',act:'نشطة',done:'مكتملة',can:'ملغاة'},L=S.rides.filter(r=>S.rf==='all'||(S.rf==='act'&&r.status!=='done')||(S.rf==='done'&&r.status==='done'&&!r.cancelled)||(S.rf==='can'&&r.cancelled)).sort((a,b)=>b.t-a.t).slice(0,60);
   return `<div class="chips">${Object.keys(F).map(k=>`<button class="chip ${S.rf===k?'on':''}" onclick="go('rf','${k}')">${F[k]}</button>`).join('')}</div><div class="card">${L.map(rr).join('')||'<p>لا توجد رحلات.</p>'}</div>`}
