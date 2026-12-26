@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -72,6 +73,12 @@ class _AdminHomeState extends State<AdminHome> {
   Map<String, dynamic> _cfg = {};
   int _tab = 0;
 
+  // متغيرات الإعدادات لمنع تصفير الحقول أثناء التحديث
+  int _scVal = 10;
+  int _slVal = 30;
+  double _smVal = 1.0;
+  int _sxVal = 60;
+
   @override
   void initState() {
     super.initState();
@@ -91,7 +98,15 @@ class _AdminHomeState extends State<AdminHome> {
       if (mounted) setState(() => _pres = q.docs.map((d) => d.data()).toList());
     }));
     _subs.add(_db.collection('settings').doc('main').snapshots().listen((snap) {
-      if (mounted) setState(() => _cfg = snap.data() ?? {});
+      if (!mounted) return;
+      final data = snap.data() ?? {};
+      setState(() {
+        _cfg = data;
+        _scVal = (data['com'] as num?)?.toInt() ?? 10;
+        _slVal = (data['low'] as num?)?.toInt() ?? 30;
+        _smVal = (data['mult'] as num?)?.toDouble() ?? 1.0;
+        _sxVal = (data['custom'] as num?)?.toInt() ?? 60;
+      });
     }));
   }
 
@@ -103,8 +118,8 @@ class _AdminHomeState extends State<AdminHome> {
     super.dispose();
   }
 
-  int get _com => (_cfg['com'] as num?)?.toInt() ?? 10;
-  int get _low => (_cfg['low'] as num?)?.toInt() ?? 30;
+  int get _com => _cfg['com'] as int? ?? 10;
+  int get _low => _cfg['low'] as int? ?? 30;
   bool _onl(String id) => _pres.any((p) => p['id'] == id && p['online'] == true);
 
   int _cm(Map<String, dynamic> r) {
@@ -156,8 +171,12 @@ class _AdminHomeState extends State<AdminHome> {
                 TextField(
                   controller: pin,
                   keyboardType: TextInputType.number,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'الرمز السري (6 أرقام أو أكثر)'),
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  maxLength: 12,
+                  decoration: const InputDecoration(
+                    labelText: 'الرمز السري (6 إلى 12 رقماً)',
+                    counterText: '',
+                  ),
                 ),
                 TextField(controller: car, decoration: const InputDecoration(labelText: 'نوع السيارة')),
                 TextField(controller: plate, decoration: const InputDecoration(labelText: 'رقم اللوحة')),
@@ -183,29 +202,34 @@ class _AdminHomeState extends State<AdminHome> {
                       final id = normPhone(phone.text);
                       final n = name.text.trim();
                       final p = pin.text.trim();
+
                       if (n.isEmpty || id.length < 8) {
                         setS(() => msg = 'أدخل الاسم ورقم هاتف صحيح.');
                         return;
                       }
-                      if (p.length < 6) {
-                        setS(() => msg = 'الرمز السري 6 أرقام أو أكثر.');
+                      if (!RegExp(r'^\d{6,12}$').hasMatch(p)) {
+                        setS(() => msg = 'الرمز السري يجب أن يكون من 6 إلى 12 رقماً فقط.');
                         return;
                       }
                       if (_drivers.any((d) => d['id'] == id)) {
                         setS(() => msg = 'هذا الرقم مسجل مسبقاً.');
                         return;
                       }
+
                       setS(() {
                         busy = true;
                         msg = 'جارٍ إنشاء الحساب…';
                       });
+
                       try {
                         final secApp = Firebase.apps.any((a) => a.name == 'sec')
                             ? Firebase.app('sec')
                             : await Firebase.initializeApp(name: 'sec', options: kFbOptions);
                         final secAuth = FirebaseAuth.instanceFor(app: secApp);
+                        final email = '$id@nemakours.app';
+
                         final cred = await secAuth.createUserWithEmailAndPassword(
-                          email: '$id@nemakours.app',
+                          email: email,
                           password: p,
                         );
                         final uid = cred.user?.uid ?? '';
@@ -215,24 +239,63 @@ class _AdminHomeState extends State<AdminHome> {
                           'id': id,
                           'name': n,
                           'phone': id,
+                          'authEmail': email,
                           'car': car.text.trim(),
                           'plate': plate.text.trim(),
                           'status': 'active',
                           'uid': uid,
                           't': DateTime.now().millisecondsSinceEpoch,
                         });
-                        if (ctx.mounted) Navigator.pop(ctx);
+
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('تم إنشاء حساب الكابتن بنجاح')),
+                          await showDialog(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                              title: const Text('تم إنشاء الحساب ✅', style: TextStyle(fontWeight: FontWeight.w800)),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('أعطِ هذه البيانات للكابتن ليسجل الدخول:'),
+                                  const SizedBox(height: 12),
+                                  SelectableText('رقم الهاتف: $id', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 6),
+                                  SelectableText('بريد الدخول: $email', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 6),
+                                  SelectableText('الرمز السري: $p', style: const TextStyle(fontWeight: FontWeight.w800, color: kOk, fontSize: 16)),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () {
+                                    Clipboard.setData(ClipboardData(
+                                      text: 'بريد الدخول: $email\nالرمز السري: $p',
+                                    ));
+                                    Navigator.pop(c);
+                                  },
+                                  child: const Text('نسخ البيانات'),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(backgroundColor: kOk, foregroundColor: Colors.white),
+                                  onPressed: () => Navigator.pop(c),
+                                  child: const Text('تم'),
+                                ),
+                              ],
+                            ),
                           );
                         }
                       } on FirebaseAuthException catch (e) {
                         String err = 'تعذر الإنشاء: ${e.code}';
                         if (e.code == 'email-already-in-use') {
-                          err = 'هذا الرقم له حساب قديم في Firebase Authentication. احذفه من Firebase ثم أعد المحاولة.';
+                          err = 'هذا الرقم له حساب دخول قديم في Firebase Authentication. احذفه من Firebase ← Authentication ← Users ثم أعد المحاولة.';
                         } else if (e.code == 'operation-not-allowed') {
-                          err = 'فعّل Email/Password من Firebase Console ← Authentication.';
+                          err = 'فعّل Email/Password من Firebase Console ← Authentication ← Sign-in method.';
+                        } else if (e.code == 'weak-password') {
+                          err = 'الرمز السري ضعيف جداً.';
                         }
                         setS(() {
                           busy = false;
@@ -380,6 +443,8 @@ class _AdminHomeState extends State<AdminHome> {
                     children: [
                       Text(d['name'] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                       Text('${d['car'] ?? ''} ${d['plate'] ?? ''} · +$id', style: const TextStyle(color: kMut, fontSize: 12)),
+                      if (d['authEmail'] != null)
+                        Text('${d['authEmail']}', style: const TextStyle(color: kMut, fontSize: 11), textDirection: TextDirection.ltr),
                       if (d['status'] != 'active')
                         const Text('موقوف', style: TextStyle(color: kRed, fontSize: 12, fontWeight: FontWeight.w700)),
                     ],
@@ -411,6 +476,7 @@ class _AdminHomeState extends State<AdminHome> {
                                   context: context,
                                   builder: (c) => AlertDialog(
                                     title: const Text('حذف الكابتن؟'),
+                                    content: const Text('ملاحظة: احذف حسابه أيضاً من Firebase Authentication إذا أردت إعادة إضافته لاحقاً.'),
                                     actions: [
                                       TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
                                       TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف', style: TextStyle(color: kRed))),
@@ -472,10 +538,6 @@ class _AdminHomeState extends State<AdminHome> {
   }
 
   Widget _settingsTab() {
-    final sc = TextEditingController(text: '$_com');
-    final sl = TextEditingController(text: '$_low');
-    final sm = TextEditingController(text: '${_cfg['mult'] ?? 1}');
-    final sx = TextEditingController(text: '${_cfg['custom'] ?? 60}');
     final bool open = _cfg['open'] != false;
 
     return ListView(
@@ -487,19 +549,39 @@ class _AdminHomeState extends State<AdminHome> {
             children: [
               const Text('إعدادات المنصة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kPri)),
               const SizedBox(height: 10),
-              TextField(controller: sc, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'عمولة المنصة (%)')),
-              TextField(controller: sl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'حد تنبيه الرصيد (أوقية)')),
-              TextField(controller: sm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'معامل السعر (1 = عادي)')),
-              TextField(controller: sx, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعر المكان اليدوي (أوقية)')),
+              TextFormField(
+                initialValue: '$_scVal',
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'عمولة المنصة (%)'),
+                onChanged: (v) => _scVal = int.tryParse(v) ?? 10,
+              ),
+              TextFormField(
+                initialValue: '$_slVal',
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'حد تنبيه الرصيد (أوقية)'),
+                onChanged: (v) => _slVal = int.tryParse(v) ?? 30,
+              ),
+              TextFormField(
+                initialValue: '$_smVal',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'معامل السعر (1 = عادي)'),
+                onChanged: (v) => _smVal = double.tryParse(v) ?? 1.0,
+              ),
+              TextFormField(
+                initialValue: '$_sxVal',
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'سعر المكان اليدوي (أوقية)'),
+                onChanged: (v) => _sxVal = int.tryParse(v) ?? 60,
+              ),
               const SizedBox(height: 12),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: kAcc, foregroundColor: kInk),
                 onPressed: () async {
                   await _db.collection('settings').doc('main').set({
-                    'com': int.tryParse(sc.text) ?? 10,
-                    'low': int.tryParse(sl.text) ?? 30,
-                    'mult': double.tryParse(sm.text) ?? 1.0,
-                    'custom': int.tryParse(sx.text) ?? 60,
+                    'com': _scVal,
+                    'low': _slVal,
+                    'mult': _smVal,
+                    'custom': _sxVal,
                   }, SetOptions(merge: true));
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ الإعدادات')));
